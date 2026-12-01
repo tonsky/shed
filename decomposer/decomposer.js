@@ -14,6 +14,9 @@ const CATEGORIES = {
   Cc: 'Control', Cf: 'Format', Cs: 'Surrogate', Co: 'Private use', Cn: 'Unassigned',
 };
 
+// Script values that aren't a real script, so they're left out
+const NO_SCRIPT = new Set(['Common', 'Inherited', 'Unknown']);
+
 // Categories drawn as an empty outlined box instead of a glyph
 const BLANK = new Set(['Zs', 'Zl', 'Zp', 'Cc', 'Cf', 'Cs', 'Cn']);
 
@@ -147,16 +150,16 @@ function row(cp) {
   const gc = lookupRange(ucd.gc, cp);
   const script = lookupRange(ucd.sc, cp);
   const category = CATEGORIES[gc] ?? gc;
+  // Common (shared: digits, punctuation, emoji), Inherited (takes the script of its base:
+  // combining marks, ZWJ, variation selectors) and Unknown (unassigned) say nothing useful
+  const meta = NO_SCRIPT.has(script) ? category : `${category}, ${script}`;
   const { name, label, abbr } = describe(cp, gc);
   return `<div class="row">
     ${glyph(cp, gc, abbr)}
     ${code}
     <span class="info">
       <span class="name${label ? ' label' : ''}" title="${escape(name)}">${escape(name)}</span>
-      <span class="meta">
-        <span class="script" title="${escape(script)}">${escape(script)}</span>
-        <span class="category" title="${escape(category)}">${escape(category)}</span>
-      </span>
+      <span class="meta" title="${escape(meta)}">${escape(meta)}</span>
     </span>
   </div>`;
 }

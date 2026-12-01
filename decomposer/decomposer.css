@@ -236,17 +236,15 @@ a.code:hover { text-decoration-color: currentColor; }
   min-width: 0;
 }
 .name.label { color: var(--muted); }
+/* Category, then script when it's a real one: "Lowercase letter, Latin" */
 .meta {
   flex: none;
-  display: flex;
-  gap: 16px;
+  width: 240px;
   color: var(--muted);
   font-size: 13px;
   line-height: 16px;
 }
-.script { width: 76px; }
-.category { width: 120px; }
-.name, .script, .category {
+.name, .meta {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -265,7 +263,5 @@ a.code:hover { text-decoration-color: currentColor; }
   .input { min-height: 96px; }
   .code { width: 72px; font-size: 12px; }
   .info { flex-direction: column; align-items: stretch; gap: 2px; }
-  .meta { gap: 0; font-size: 12px; line-height: 15px; }
-  .script, .category { width: auto; }
-  .script::after { content: " · "; white-space: pre; }
+  .meta { width: auto; font-size: 12px; line-height: 15px; }
 }
