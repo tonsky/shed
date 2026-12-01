@@ -29,6 +29,11 @@
 .input {
   --dot: #a9a395;
   --dot-step: 16px;
+  --ink: #1d3a8f;
+  /* Handwriting: Shantell Sans, then Playpen Sans for Greek, math and its script-specific
+     families, then the regular glyph stack (Noto, system, emoji) for everything else */
+  --hand: "Shantell Sans", "Playpen Sans", "Playpen Sans Arabic", "Playpen Sans Hebrew",
+    "Playpen Sans Deva", "Playpen Sans Thai", var(--glyph);
   position: relative;
   display: block;
   width: 100%;
@@ -42,15 +47,15 @@
     radial-gradient(circle, var(--dot) 0.5px, transparent 1px) center / var(--dot-step) var(--dot-step),
     linear-gradient(#fbfaf6, #f4f1ea);
   box-shadow: 0 0 3px rgb(0 0 0 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.9);
-  color: var(--fg);
-  caret-color: var(--fg);
-  font: 400 40px/48px var(--sans);
+  color: var(--ink);
+  caret-color: var(--ink);
+  font: 400 40px/48px var(--hand);
   resize: none;
   overflow: hidden;
   outline: none;
   field-sizing: content;
 }
-.input::placeholder { color: var(--faint); opacity: 1; }
+.input::placeholder { color: rgb(29 58 143 / 0.3); opacity: 1; }
 
 /* UTF-8 bytes of the whole text: one chip per code point, wider gaps between graphemes */
 .bytes {

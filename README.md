@@ -24,6 +24,14 @@ Adding a tool: create `<tool>/index.html` with `<header class="crumbs" data-tool
 python3 scripts/gen_ucd.py
 ```
 
+## Fonts
+
+The handwriting in the Decomposer text field (Shantell Sans, falling back to Playpen Sans and its Arabic, Hebrew, Devanagari and Thai families) is self-hosted from Google Fonts. `decomposer/fonts/` and `decomposer/fonts.css` are generated:
+
+```
+python3 scripts/fetch_fonts.py
+```
+
 ## Running locally
 
 ```
