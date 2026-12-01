@@ -1,7 +1,37 @@
+/* Font picker, for comparing notepad fonts: top right, on the line of the breadcrumbs */
+.page { position: relative; }
+.font-picker {
+  position: absolute;
+  top: 48px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 25px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.font-picker select {
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+
 /* Text field: a dot-grid notepad. The textarea is the top sheet, ::before and ::after are
    two sheets underneath peeking out on the right. The shadow falls on top, left and right;
    the bottom is cut off flat by clip-path */
 .field {
+  --dot: #a9a395;
+  --dot-step: 16px;
+  --ink: #0020d0;
+  --caret-height: 40px;
+  /* Handwriting: Shantell Sans, then Playpen Sans for Greek, math and its script-specific
+     families, then the regular glyph stack (Noto, system, emoji) for everything else.
+     The font picker overrides it */
+  --hand: "Shantell Sans", "Playpen Sans", "Playpen Sans Arabic", "Playpen Sans Hebrew",
+    "Playpen Sans Deva", "Playpen Sans Thai", var(--glyph);
   position: relative;
   margin-top: 40px;
   isolation: isolate;
@@ -26,71 +56,66 @@
   box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
 }
 
+/* The textarea takes input and selection; its own text and caret are invisible. The text is
+   drawn by .mirror on top, laid out identically, so a grapheme can be colored and the caret
+   (.caret, positioned by JS) can be wider than the native one */
+.input,
+.mirror {
+  padding: 48px 50px;
+  font: 400 40px/48px var(--hand);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  tab-size: 4;
+  text-align: left;
+}
 .input {
-  --dot: #a9a395;
-  --dot-step: 16px;
-  --ink: #1d3a8f;
-  /* Handwriting: Shantell Sans, then Playpen Sans for Greek, math and its script-specific
-     families, then the regular glyph stack (Noto, system, emoji) for everything else */
-  --hand: "Shantell Sans", "Playpen Sans", "Playpen Sans Arabic", "Playpen Sans Hebrew",
-    "Playpen Sans Deva", "Playpen Sans Thai", var(--glyph);
   position: relative;
   display: block;
   width: 100%;
   min-height: 144px;
-  padding: 48px 50px;
+  margin: 0;
   border: 0;
   border-radius: 0 12px 0 0;
-  /* Shade along the left edge, dots centered on the sheet, warm paper */
+  /* Shade along the left edge, dots top-aligned (they stay put as lines are added) and
+     centered horizontally, warm paper */
   background:
     linear-gradient(to right, rgb(107 94 69 / 0.07), transparent 16px),
-    radial-gradient(circle, var(--dot) 0.5px, transparent 1px) center / var(--dot-step) var(--dot-step),
+    radial-gradient(circle, var(--dot) 0.5px, transparent 1px) center top / var(--dot-step) var(--dot-step),
     linear-gradient(#fbfaf6, #f4f1ea);
   box-shadow: 0 0 3px rgb(0 0 0 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.9);
-  color: var(--ink);
-  caret-color: var(--ink);
-  font: 400 40px/48px var(--hand);
+  color: transparent;
+  caret-color: transparent;
   resize: none;
   overflow: hidden;
   outline: none;
   field-sizing: content;
 }
-.input::placeholder { color: rgb(29 58 143 / 0.3); opacity: 1; }
+.input::placeholder { color: #808080; opacity: 1; }
+.input::selection { color: transparent; background: rgb(0 32 208 / 0.14); }
 
-/* UTF-8 bytes of the whole text: one chip per code point, wider gaps between graphemes */
-.bytes {
-  margin-top: 24px;
-  min-height: 20px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  font: 400 12px/16px var(--mono);
+.mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: var(--ink);
+  pointer-events: none;
 }
-.bytes-grapheme {
-  display: flex;
-  gap: 2px;
+::highlight(grapheme) { color: #d00000; }
+/* Positioned by JS at the caret: left edge = caret x, top = middle of the line */
+.caret {
+  position: absolute;
+  width: 3px;
+  height: var(--caret-height);
+  margin: calc(var(--caret-height) / -2) 0 0 -1.5px;
+  border-radius: 1.5px;
+  background: var(--ink);
+  pointer-events: none;
+  animation: blink 1.1s steps(1) infinite;
 }
-.chip {
-  padding: 2px 4px;
-  border-radius: 4px;
-  background: var(--tint);
-  color: var(--fg);
-  white-space: pre;
-  cursor: default;
-}
-.bytes-more { padding: 2px 0; color: var(--muted); }
+@keyframes blink { 50% { opacity: 0; } }
 
-.chip.hl,
-.row.hl .code-text {
-  background: var(--fg);
-  color: var(--bg);
-}
-.row.hl .code-text {
-  border-radius: 4px;
-  box-shadow: 0 0 0 3px var(--fg);
-}
-
-.code-points { margin-top: 28px; }
+.code-points { margin-top: 32px; }
 
 .grapheme + .grapheme { border-top: 1px solid var(--line); }
 
@@ -179,7 +204,9 @@
 }
 
 @media (max-width: 600px) {
-  .input { font-size: 28px; line-height: 32px; padding: 32px 28px; min-height: 96px; }
+  .field { --caret-height: 28px; }
+  .input, .mirror { font-size: 28px; line-height: 32px; padding: 32px 28px; }
+  .input { min-height: 96px; }
   .code { width: 72px; font-size: 12px; }
   .info { flex-direction: column; align-items: stretch; gap: 2px; }
   .meta { gap: 0; font-size: 12px; line-height: 15px; }

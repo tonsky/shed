@@ -120,18 +120,13 @@ function describe(cp, gc) {
 
 // ---- Rendering ----
 
+const field = document.querySelector('.field');
 const input = document.querySelector('.input');
-const bytesLine = document.querySelector('.bytes');
+const mirror = document.querySelector('.mirror');
 const list = document.querySelector('.code-points');
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
-const encoder = new TextEncoder();
 
 const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-
-// Unpaired surrogates encode as EF BF BD (U+FFFD), same as TextEncoder does for the whole string
-function utf8Bytes(ch) {
-  return [...encoder.encode(ch)].map(b => b.toString(16).toUpperCase().padStart(2, '0'));
-}
 
 function glyph(cp, gc, abbr) {
   const isMark = gc === 'Mn' || gc === 'Mc' || gc === 'Me';
@@ -144,16 +139,16 @@ function glyph(cp, gc, abbr) {
   return `<span class="glyph" aria-hidden="true">${escape(isMark ? '\u25CC' + ch : ch)}</span>`;
 }
 
-function row(cp, i) {
-  const code = `<span class="code"><span class="code-text">U+${hex(cp)}</span></span>`;
+function row(cp) {
+  const code = `<span class="code">U+${hex(cp)}</span>`;
   if (!ucd) {
-    return `<div class="row" data-i="${i}">${glyph(cp, 'Lo')}${code}</div>`;
+    return `<div class="row">${glyph(cp, 'Lo')}${code}</div>`;
   }
   const gc = lookupRange(ucd.gc, cp);
   const script = lookupRange(ucd.sc, cp);
   const category = CATEGORIES[gc] ?? gc;
   const { name, label, abbr } = describe(cp, gc);
-  return `<div class="row" data-i="${i}">
+  return `<div class="row">
     ${glyph(cp, gc, abbr)}
     ${code}
     <span class="info">
@@ -168,47 +163,125 @@ function row(cp, i) {
 
 function render() {
   const text = input.value;
-  let codePoints = 0, utf8 = 0;
-  const rowsHtml = [], bytesHtml = [];
-
-  for (const { segment } of segmenter.segment(text)) {
-    const rows = [], chips = [];
+  let codePoints = 0;
+  const html = [];
+  // index: UTF-16 offset of the grapheme in the text, for highlighting it in the notepad
+  for (const { segment, index } of segmenter.segment(text)) {
+    const rows = [];
     for (const ch of segment) {
-      const cp = ch.codePointAt(0);
-      const bytes = utf8Bytes(ch);
       codePoints++;
-      utf8 += bytes.length;
-      if (codePoints > MAX_ROWS) continue;
-      rows.push(row(cp, codePoints - 1));
-      chips.push(`<span class="chip" data-i="${codePoints - 1}" title="U+${hex(cp)}">${bytes.join(' ')}</span>`);
+      if (codePoints <= MAX_ROWS) rows.push(row(ch.codePointAt(0)));
     }
     if (rows.length) {
-      rowsHtml.push(`<div class="grapheme">${rows.join('')}</div>`);
-      bytesHtml.push(`<span class="bytes-grapheme">${chips.join('')}</span>`);
+      html.push(`<div class="grapheme" data-start="${index}" data-end="${index + segment.length}">${rows.join('')}</div>`);
     }
   }
   if (codePoints > MAX_ROWS) {
-    rowsHtml.push(`<div class="more">${plural(codePoints - MAX_ROWS, 'more code point', 'more code points')} not shown</div>`);
-    bytesHtml.push(`<span class="bytes-more">…</span>`);
+    html.push(`<div class="more">${plural(codePoints - MAX_ROWS, 'more code point', 'more code points')} not shown</div>`);
+  }
+  list.innerHTML = html.join('');
+}
+
+// ---- Notepad: text drawn by .mirror over the textarea, with the hovered grapheme and the caret ----
+// The mirror is a single text node: splitting it into elements would break shaping across the
+// split (contextual alternates in handwriting fonts, joining), so the highlight uses the CSS
+// Custom Highlight API and the caret is positioned by measuring a Range
+
+const caretEl = document.createElement('div');
+caretEl.className = 'caret';
+caretEl.hidden = true;
+field.append(caretEl);
+
+let highlight = null; // [start, end) of the grapheme hovered in the list
+
+function paint() {
+  const text = input.value;
+  // Zero-width space keeps a trailing empty line (after a final newline) from collapsing
+  if (mirror.textContent !== text + '\u200B') mirror.textContent = text + '\u200B';
+  const node = mirror.firstChild;
+
+  if (globalThis.CSS?.highlights) {
+    if (highlight) {
+      const range = new Range();
+      range.setStart(node, highlight[0]);
+      range.setEnd(node, highlight[1]);
+      CSS.highlights.set('grapheme', new Highlight(range));
+    } else {
+      CSS.highlights.delete('grapheme');
+    }
   }
 
-  bytesLine.innerHTML = bytesHtml.join('');
-  bytesLine.setAttribute('aria-label', `UTF-8, ${plural(utf8, 'byte', 'bytes')}`);
-  list.innerHTML = rowsHtml.join('');
+  const focused = document.activeElement === input;
+  if (!focused || input.selectionStart !== input.selectionEnd) {
+    caretEl.hidden = true;
+    return;
+  }
+  const range = new Range();
+  range.setStart(node, Math.min(input.selectionStart, text.length));
+  const rects = range.getClientRects();
+  const rect = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
+  const box = field.getBoundingClientRect();
+  caretEl.style.left = rect.left - box.left + 'px';
+  caretEl.style.top = rect.top + rect.height / 2 - box.top + 'px';
+  caretEl.hidden = false;
+  // Restart blinking, so the caret is solid right after it moves
+  caretEl.style.animation = 'none';
+  caretEl.offsetWidth;
+  caretEl.style.animation = '';
 }
 
-// Hovering a byte chip highlights its row and vice versa
-let highlighted = null;
-function highlight(i) {
-  if (i === highlighted) return;
-  document.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
-  highlighted = i;
-  if (i !== null) document.querySelectorAll(`[data-i="${i}"]`).forEach(el => el.classList.add('hl'));
-}
 document.addEventListener('pointerover', e => {
-  const el = e.target.closest?.('.chip, .row');
-  highlight(el ? el.dataset.i : null);
+  const g = e.target.closest?.('.grapheme');
+  const next = g ? [+g.dataset.start, +g.dataset.end] : null;
+  if (String(next) === String(highlight)) return;
+  highlight = next;
+  paint();
 });
+document.addEventListener('pointerout', e => {
+  if (!e.relatedTarget && highlight) { highlight = null; paint(); }
+});
+// Chrome and Safari report textarea selection changes on document, Firefox on the textarea
+document.addEventListener('selectionchange', paint);
+input.addEventListener('selectionchange', paint);
+input.addEventListener('focus', paint);
+input.addEventListener('blur', paint);
+// Layout changes move the caret: web fonts arriving, the window resizing
+document.fonts.addEventListener('loadingdone', paint);
+new ResizeObserver(paint).observe(field);
+
+// ---- Font picker (temporary, for comparing fonts) ----
+
+const PLAYPEN = '"Playpen Sans", "Playpen Sans Arabic", "Playpen Sans Hebrew", "Playpen Sans Deva", "Playpen Sans Thai"';
+// google: loaded from Google Fonts on demand; the rest are self-hosted
+const FONTS = [
+  { name: 'Shantell Sans', stack: `"Shantell Sans", ${PLAYPEN}` },
+  { name: 'Playpen Sans', stack: PLAYPEN },
+  { name: 'Caveat', google: true },
+  { name: 'Andika', google: true },
+  { name: 'Gentium Book Plus', google: true },
+  { name: 'EB Garamond', google: true },
+  { name: 'Commissioner', google: true },
+  { name: 'Inter', stack: '"Inter"' },
+];
+const picker = document.querySelector('.font-picker select');
+picker.innerHTML = FONTS.map(f => `<option>${escape(f.name)}</option>`).join('');
+
+function setFont(name) {
+  const font = FONTS.find(f => f.name === name) ?? FONTS[0];
+  if (font.google && !document.querySelector(`link[data-font="${font.name}"]`)) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = 'https://fonts.googleapis.com/css2?family=' + font.name.replaceAll(' ', '+') + '&display=swap';
+    link.dataset.font = font.name;
+    document.head.append(link);
+  }
+  if (font === FONTS[0]) field.style.removeProperty('--hand');
+  else field.style.setProperty('--hand', `${font.stack ?? `"${font.name}"`}, var(--glyph)`);
+  picker.value = font.name;
+  try { localStorage.setItem('decomposer-font', font.name); } catch {}
+}
+picker.addEventListener('change', () => setFont(picker.value));
+try { setFont(localStorage.getItem('decomposer-font')); } catch { setFont(null); }
 
 // ---- Input, URL ----
 
@@ -238,17 +311,19 @@ function writeHash() {
 let hashTimer;
 input.addEventListener('input', () => {
   resize();
-  highlighted = null;
+  highlight = null;
   render();
+  paint();
   clearTimeout(hashTimer);
   hashTimer = setTimeout(writeHash, 300);
 });
-window.addEventListener('hashchange', () => { readHash(); resize(); render(); });
+window.addEventListener('hashchange', () => { readHash(); resize(); highlight = null; render(); paint(); });
 
 readHash();
 resize();
 input.setSelectionRange(input.value.length, input.value.length);
 render();
+paint();
 
 fetch('/decomposer/ucd.txt')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
