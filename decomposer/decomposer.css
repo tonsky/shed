@@ -1,26 +1,51 @@
+/* Text field: a dot grid on a light fill, no border. The grid is centered, so every side
+   has the same distance to its nearest dots, and it fades out by distance from the edge,
+   the same on all four sides (two linear masks intersected) */
+.field {
+  --dot: #b4b4ae;
+  --dot-step: 16px;
+  --fade: 64px;
+  position: relative;
+  margin-top: 40px;
+  border-radius: 12px;
+  background: #fbfbfa;
+}
+.field::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle, var(--dot) 1.25px, transparent 1.75px) center / var(--dot-step) var(--dot-step);
+  --edge: transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent;
+  -webkit-mask-image: linear-gradient(to right, var(--edge)), linear-gradient(to bottom, var(--edge));
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, var(--edge)), linear-gradient(to bottom, var(--edge));
+  mask-composite: intersect;
+}
+
 .input {
+  position: relative;
   display: block;
   width: 100%;
-  min-height: 112px;
-  margin-top: 40px;
-  padding: 18px 20px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--bg);
+  min-height: 144px;
+  padding: 48px 32px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
   color: var(--fg);
   caret-color: var(--fg);
-  font: 400 28px/38px var(--sans);
+  font: 400 40px/48px var(--sans);
   resize: none;
   overflow: hidden;
   outline: none;
   field-sizing: content;
 }
 .input::placeholder { color: var(--faint); opacity: 1; }
-.input:focus-visible { border-color: var(--faint); }
 
 /* UTF-8 bytes of the whole text: one chip per code point, wider gaps between graphemes */
 .bytes {
-  margin-top: 12px;
+  margin-top: 20px;
   min-height: 20px;
   display: flex;
   flex-wrap: wrap;
@@ -140,7 +165,8 @@
 }
 
 @media (max-width: 600px) {
-  .input { font-size: 24px; line-height: 32px; padding: 14px 16px; min-height: 96px; }
+  .field { --fade: 40px; }
+  .input { font-size: 28px; line-height: 32px; padding: 32px 20px; min-height: 96px; }
   .code { width: 72px; font-size: 12px; }
   .info { flex-direction: column; align-items: stretch; gap: 2px; }
   .meta { gap: 0; font-size: 12px; line-height: 15px; }

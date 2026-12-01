@@ -215,7 +215,7 @@ document.addEventListener('pointerover', e => {
 function resize() {
   if (CSS.supports('field-sizing', 'content')) return;
   input.style.height = 'auto';
-  input.style.height = input.scrollHeight + 2 + 'px';
+  input.style.height = input.scrollHeight + 'px';
 }
 
 function readHash() {
