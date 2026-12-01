@@ -182,17 +182,31 @@ function render() {
   list.innerHTML = html.join('');
 }
 
-// ---- Notepad: text drawn by .mirror over the textarea, with the hovered grapheme and the caret ----
+// ---- Notepad: text drawn by .mirror over the textarea, with the hovered grapheme, ----
+// ---- the selection and the caret                                                   ----
 // The mirror is a single text node: splitting it into elements would break shaping across the
 // split (contextual alternates in handwriting fonts, joining), so the highlight uses the CSS
-// Custom Highlight API and the caret is positioned by measuring a Range
+// Custom Highlight API, and the selection and the caret are positioned by measuring Ranges.
+// Both span exactly one line box: with caps two dot steps tall and the baseline on a dot,
+// that's half a dot step above the caps and half below the baseline, so lines don't overlap
 
+const selectionEl = document.createElement('div');
+selectionEl.className = 'selection';
+mirror.before(selectionEl);
 const caretEl = document.createElement('div');
 caretEl.className = 'caret';
 caretEl.hidden = true;
 field.append(caretEl);
 
 let highlight = null; // [start, end) of the grapheme hovered in the list
+
+// Client rect of a caret position in the mirror's text node
+function caretRect(node, offset) {
+  const range = new Range();
+  range.setStart(node, offset);
+  const rects = range.getClientRects();
+  return rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
+}
 
 function paint() {
   const text = input.value;
@@ -211,18 +225,54 @@ function paint() {
     }
   }
 
+  const box = field.getBoundingClientRect();
+  const style = getComputedStyle(mirror);
+  const lineHeight = parseFloat(style.lineHeight);
+  const padTop = parseFloat(style.paddingTop);
+  const padLeft = parseFloat(style.paddingLeft);
+  // Index of the line a rect is on (rects of fallback fonts and emoji differ in height)
+  const lineOf = r => Math.floor((r.top + r.height / 2 - box.top - padTop) / lineHeight);
+  const lineTop = i => padTop + i * lineHeight;
+
   const focused = document.activeElement === input;
-  if (!focused || input.selectionStart !== input.selectionEnd) {
+  const start = Math.min(input.selectionStart, text.length);
+  const end = Math.min(input.selectionEnd, text.length);
+
+  // Selection: one rectangle per line, from the leftmost to the rightmost selected glyph
+  const lines = new Map();
+  if (start !== end) {
+    const range = new Range();
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    for (const r of range.getClientRects()) {
+      if (!r.width) continue;
+      const i = lineOf(r), cur = lines.get(i);
+      lines.set(i, cur ? [Math.min(cur[0], r.left), Math.max(cur[1], r.right)] : [r.left, r.right]);
+    }
+    // Selected line breaks with nothing else selected on their line (empty lines, the end of
+    // the first line) get a stub, so the selection reads as continuous
+    const startRect = caretRect(node, start);
+    const startLine = lineOf(startRect), endLine = lineOf(caretRect(node, end));
+    for (let i = startLine; i < endLine; i++) {
+      if (lines.has(i)) continue;
+      const x = i > startLine ? box.left + padLeft : startRect.left;
+      lines.set(i, [x, x + lineHeight / 6]);
+    }
+  }
+  selectionEl.classList.toggle('inactive', !focused);
+  selectionEl.innerHTML = [...lines].map(([i, [l, r]]) =>
+    `<div style="left:${l - box.left}px;top:${lineTop(i)}px;width:${r - l}px;height:${lineHeight}px"></div>`
+  ).join('');
+
+  // Caret: the same height as the selection, so a selection grows out of it
+  if (!focused || start !== end) {
     caretEl.hidden = true;
     return;
   }
-  const range = new Range();
-  range.setStart(node, Math.min(input.selectionStart, text.length));
-  const rects = range.getClientRects();
-  const rect = rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
-  const box = field.getBoundingClientRect();
+  const rect = caretRect(node, start);
   caretEl.style.left = rect.left - box.left + 'px';
-  caretEl.style.top = rect.top + rect.height / 2 - box.top + 'px';
+  caretEl.style.top = lineTop(lineOf(rect)) + 'px';
+  caretEl.style.height = lineHeight + 'px';
   caretEl.hidden = false;
   // Restart blinking, so the caret is solid right after it moves
   caretEl.style.animation = 'none';

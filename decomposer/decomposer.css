@@ -5,7 +5,6 @@
   --dot: #a9a395;
   --dot-step: 16px;
   --ink: #0020d0;
-  --caret-height: 40px;
   /* Handwriting: Shantell Sans, then Playpen Sans for Greek, math and its script-specific
      families, then the regular glyph stack (Noto, system, emoji) for everything else */
   --hand: "Shantell Sans", "Playpen Sans", "Playpen Sans Arabic", "Playpen Sans Hebrew",
@@ -40,9 +39,9 @@
    then two dot steps tall. Fallback fonts don't change the line height, so every line lands
    on the grid
 
-   The textarea takes input and selection; its own text and caret are invisible. The text is
-   drawn by .mirror on top, laid out identically, so a grapheme can be colored and the caret
-   (.caret, positioned by JS) can be wider than the native one */
+   The textarea takes input and selection; its own text, selection and caret are invisible.
+   The text is drawn by .mirror on top, laid out identically, so a grapheme can be colored;
+   .selection and .caret are positioned by JS, one line box tall, so they fit the grid */
 .input,
 .mirror {
   padding: 48px 50px;
@@ -76,7 +75,7 @@
   field-sizing: content;
 }
 .input::placeholder { color: #808080; opacity: 1; }
-.input::selection { color: transparent; background: rgb(0 32 208 / 0.14); }
+.input::selection { color: transparent; background: transparent; }
 
 .mirror {
   position: absolute;
@@ -86,12 +85,21 @@
   pointer-events: none;
 }
 ::highlight(grapheme) { color: #d00000; }
-/* Positioned by JS at the caret: left edge = caret x, top = middle of the line */
+.selection {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.selection > div {
+  position: absolute;
+  background: rgb(0 32 208 / 0.14);
+}
+.selection.inactive > div { background: rgb(0 0 0 / 0.07); }
+/* Positioned by JS: left edge = caret x, top and height = the line box */
 .caret {
   position: absolute;
   width: 3px;
-  height: var(--caret-height);
-  margin: calc(var(--caret-height) / -2) 0 0 -1.5px;
+  margin-left: -1.5px;
   border-radius: 1.5px;
   background: var(--ink);
   pointer-events: none;
@@ -189,7 +197,6 @@
 
 @media (max-width: 600px) {
   /* Two dot steps per line; 23px puts the baseline 24px into the line: 32 + 24 = 56 = 8 + 3 × 16 */
-  .field { --caret-height: 24px; }
   .input, .mirror { font-size: 23px; line-height: 32px; padding: 32px 28px; }
   .input { min-height: 96px; }
   .code { width: 72px; font-size: 12px; }
