@@ -17,7 +17,7 @@
   border-radius: inherit;
   pointer-events: none;
   background: radial-gradient(circle, var(--dot) 1.25px, transparent 1.75px) center / var(--dot-step) var(--dot-step);
-  --edge: transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent;
+  --edge: rgb(0 0 0 / 0.5), #000 var(--fade), #000 calc(100% - var(--fade)), rgb(0 0 0 / 0.5);
   -webkit-mask-image: linear-gradient(to right, var(--edge)), linear-gradient(to bottom, var(--edge));
   -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to right, var(--edge)), linear-gradient(to bottom, var(--edge));
