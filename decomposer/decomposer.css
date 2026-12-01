@@ -1,38 +1,47 @@
-/* Text field: a dot grid on a light fill, no border. The grid is centered, so every side
-   has the same distance to its nearest dots, and it fades out by distance from the edge,
-   the same on all four sides (two linear masks intersected) */
+/* Text field: a dot-grid notepad. The textarea is the top sheet, ::before and ::after are
+   two sheets underneath peeking out on the right. The shadow falls on top, left and right;
+   the bottom is cut off flat by clip-path */
 .field {
-  --dot: #b4b4ae;
-  --dot-step: 16px;
-  --fade: 64px;
   position: relative;
   margin-top: 40px;
-  border-radius: 12px;
-  background: #fbfbfa;
+  isolation: isolate;
+  clip-path: inset(-40px -40px 0 -40px);
 }
-.field::before {
+.field::before,
+.field::after {
   content: "";
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
+  z-index: -1;
+  border-radius: 0 12px 0 0;
   pointer-events: none;
-  background: radial-gradient(circle, var(--dot) 0.5px, transparent 1px) center / var(--dot-step) var(--dot-step);
-  --edge: rgb(0 0 0 / 0.5), #000 var(--fade), #000 calc(100% - var(--fade)), rgb(0 0 0 / 0.5);
-  -webkit-mask-image: linear-gradient(to right, var(--edge)), linear-gradient(to bottom, var(--edge));
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(to right, var(--edge)), linear-gradient(to bottom, var(--edge));
-  mask-composite: intersect;
+}
+.field::before {
+  inset: 6px -5px -6px 5px;
+  background: #cbc3b1;
+  box-shadow: 0 0 28px rgb(51 38 13 / 0.14), 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.field::after {
+  inset: 3px -2.5px -3px 2.5px;
+  background: #e4dfd3;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
 }
 
 .input {
+  --dot: #a9a395;
+  --dot-step: 16px;
   position: relative;
   display: block;
   width: 100%;
   min-height: 144px;
-  padding: 48px 32px;
+  padding: 48px 50px;
   border: 0;
-  border-radius: inherit;
-  background: transparent;
+  border-radius: 0 12px 0 0;
+  /* Shade along the left edge, dots centered on the sheet, warm paper */
+  background:
+    linear-gradient(to right, rgb(107 94 69 / 0.07), transparent 16px),
+    radial-gradient(circle, var(--dot) 0.5px, transparent 1px) center / var(--dot-step) var(--dot-step),
+    linear-gradient(#fbfaf6, #f4f1ea);
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.9);
   color: var(--fg);
   caret-color: var(--fg);
   font: 400 40px/48px var(--sans);
@@ -45,7 +54,7 @@
 
 /* UTF-8 bytes of the whole text: one chip per code point, wider gaps between graphemes */
 .bytes {
-  margin-top: 20px;
+  margin-top: 24px;
   min-height: 20px;
   display: flex;
   flex-wrap: wrap;
@@ -165,8 +174,7 @@
 }
 
 @media (max-width: 600px) {
-  .field { --fade: 40px; }
-  .input { font-size: 28px; line-height: 32px; padding: 32px 20px; min-height: 96px; }
+  .input { font-size: 28px; line-height: 32px; padding: 32px 28px; min-height: 96px; }
   .code { width: 72px; font-size: 12px; }
   .info { flex-direction: column; align-items: stretch; gap: 2px; }
   .meta { gap: 0; font-size: 12px; line-height: 15px; }
