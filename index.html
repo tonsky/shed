@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shed</title>
+  <meta name="description" content="Small web tools">
+  <link rel="icon" href="/shared/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/shared/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/shared/shed.css">
+  <style>
+    .tool-list {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 8px;
+    }
+    .tool-list .tool-item { border: 1px solid var(--border-soft); padding: 12px 14px 12px 12px; }
+    .tool-list .tool-item:hover { background: var(--tint); }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="crumbs" data-tool=""></header>
+    <nav class="tool-list" aria-label="Tools"></nav>
+  </main>
+  <script type="module">
+    import { tools, toolItem } from '/shared/shed.js';
+    document.querySelector('.tool-list').innerHTML = tools.map(t => toolItem(t, false).replace(' role="menuitem"', '')).join('');
+  </script>
+</body>
+</html>
