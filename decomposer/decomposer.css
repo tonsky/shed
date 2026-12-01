@@ -164,6 +164,9 @@
 .code-points.inactive .grapheme.selected::before { background: rgb(0 0 0 / 0.07); }
 .grapheme.hovered::before,
 .code-points.inactive .grapheme.hovered::before { background: rgb(208 0 0 / 0.12); }
+/* Hovered text turns the same red as the hovered grapheme in the notepad, muted text included */
+.grapheme.hovered,
+.grapheme.hovered :is(.name.label, .meta, .glyph-abbr) { color: #d00000; }
 
 .row {
   position: relative;
@@ -235,7 +238,7 @@
   line-height: 16px;
 }
 .script { width: 76px; }
-.category { width: 120px; text-align: right; }
+.category { width: 120px; }
 .name, .script, .category {
   overflow: hidden;
   white-space: nowrap;
@@ -256,6 +259,6 @@
   .code { width: 72px; font-size: 12px; }
   .info { flex-direction: column; align-items: stretch; gap: 2px; }
   .meta { gap: 0; font-size: 12px; line-height: 15px; }
-  .script, .category { width: auto; text-align: left; }
+  .script, .category { width: auto; }
   .script::after { content: " · "; white-space: pre; }
 }
