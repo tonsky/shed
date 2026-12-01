@@ -16,13 +16,17 @@
   <script type="module" src="/decomposer/decomposer.js"></script>
 </head>
 <body>
-  <main class="page">
-    <header class="crumbs" data-tool="decomposer"></header>
-    <div class="field">
-      <textarea class="input" rows="1" placeholder="Paste or type some text" aria-label="Text to decompose" spellcheck="false" autocomplete="off" autofocus></textarea>
-      <div class="mirror" aria-hidden="true"></div>
+  <main class="layout">
+    <div class="page top">
+      <header class="crumbs" data-tool="decomposer"></header>
+      <div class="field">
+        <textarea class="input" rows="1" placeholder="Paste or type some text" aria-label="Text to decompose" spellcheck="false" autocomplete="off" autofocus></textarea>
+        <div class="mirror" aria-hidden="true"></div>
+      </div>
     </div>
-    <div class="code-points"></div>
+    <div class="list-scroll">
+      <div class="page code-points"></div>
+    </div>
   </main>
 </body>
 </html>
