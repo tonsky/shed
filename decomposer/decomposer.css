@@ -20,19 +20,20 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* Rows scroll up to the notepad's cut edge, fading out over the last 20px */
+/* Rows scroll up to the notepad's cut edge, fading out over the last 50px */
 .list-scroll::before {
   content: "";
   position: sticky;
   top: 0;
   z-index: 1;
   display: block;
-  height: 20px;
-  margin-bottom: -20px;
+  height: 50px;
+  margin-bottom: -50px;
   background: linear-gradient(var(--bg), rgb(255 255 255 / 0));
   pointer-events: none;
 }
-.page.code-points { padding-top: 32px; padding-bottom: 48px; isolation: isolate; }
+/* The first glyph box starts below the fade: 46 + 4 (row padding) = 50 */
+.page.code-points { padding-top: 46px; padding-bottom: 48px; isolation: isolate; }
 
 /* Text field: a dot-grid notepad. The textarea is the top sheet, ::before and ::after are
    two sheets underneath peeking out on the right. The shadow falls on top, left and right;
@@ -145,14 +146,16 @@
 @keyframes blink { 50% { opacity: 0; } }
 
 .grapheme { position: relative; }
-.grapheme + .grapheme { border-top: 1px solid var(--line); }
-/* Selected in the notepad: blue; hovered (here or in the notepad): red. A bit wider than the
-   rows, so glyph boxes don't touch the edge */
+/* No dividers: graphemes are separated by space. Code points of one grapheme are 8px apart
+   (glyph box to glyph box), graphemes 24px */
+.grapheme + .grapheme { margin-top: 16px; }
+/* Selected in the notepad: blue; hovered (here or in the notepad): red. 12px around the glyph
+   boxes, so neighbouring selected graphemes join into one band */
 .grapheme.selected::before,
 .grapheme.hovered::before {
   content: "";
   position: absolute;
-  inset: 0 -12px;
+  inset: -8px -12px;
   z-index: -1;
   background: rgb(0 32 208 / 0.14);
 }
@@ -165,17 +168,17 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  height: 56px;
-  padding: 8px 0;
+  height: 48px;
+  padding: 4px 0;
 }
 /* Connects glyphs of code points that make up one grapheme */
 .row:not(:last-child)::after {
   content: "";
   position: absolute;
   left: 20px;
-  top: 48px;
+  top: 44px;
   width: 1px;
-  height: 16px;
+  height: 8px;
   background: var(--join);
 }
 
@@ -238,8 +241,8 @@
 }
 
 .more {
+  margin-top: 16px;
   padding: 16px 0;
-  border-top: 1px solid var(--line);
   color: var(--muted);
   font: 400 12px/16px var(--mono);
 }
