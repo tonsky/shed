@@ -192,7 +192,9 @@ function render() {
 
 const selectionEl = document.createElement('div');
 selectionEl.className = 'selection';
-mirror.before(selectionEl);
+const markEl = document.createElement('div');
+markEl.className = 'selection mark';
+mirror.before(selectionEl, markEl);
 const caretEl = document.createElement('div');
 caretEl.className = 'caret';
 caretEl.hidden = true;
@@ -238,31 +240,36 @@ function paint() {
   const start = Math.min(input.selectionStart, text.length);
   const end = Math.min(input.selectionEnd, text.length);
 
-  // Selection: one rectangle per line, from the leftmost to the rightmost selected glyph
-  const lines = new Map();
-  if (start !== end) {
+  // One rectangle per line, from the leftmost to the rightmost glyph of [from, to). Line breaks
+  // with nothing else on their line (empty lines, the end of the first line) and zero-width
+  // characters get a stub, so every range is visible
+  function lineRects(from, to) {
+    const lines = new Map();
     const range = new Range();
-    range.setStart(node, start);
-    range.setEnd(node, end);
+    range.setStart(node, from);
+    range.setEnd(node, to);
     for (const r of range.getClientRects()) {
       if (!r.width) continue;
       const i = lineOf(r), cur = lines.get(i);
       lines.set(i, cur ? [Math.min(cur[0], r.left), Math.max(cur[1], r.right)] : [r.left, r.right]);
     }
-    // Selected line breaks with nothing else selected on their line (empty lines, the end of
-    // the first line) get a stub, so the selection reads as continuous
-    const startRect = caretRect(node, start);
-    const startLine = lineOf(startRect), endLine = lineOf(caretRect(node, end));
-    for (let i = startLine; i < endLine; i++) {
-      if (lines.has(i)) continue;
-      const x = i > startLine ? box.left + padLeft : startRect.left;
-      lines.set(i, [x, x + lineHeight / 6]);
+    const fromRect = caretRect(node, from);
+    const fromLine = lineOf(fromRect), toLine = lineOf(caretRect(node, to));
+    const stub = (i, x) => lines.set(i, [x, x + lineHeight / 6]);
+    for (let i = fromLine; i < toLine; i++) {
+      if (!lines.has(i)) stub(i, i > fromLine ? box.left + padLeft : fromRect.left);
     }
+    if (!lines.size) stub(fromLine, fromRect.left);
+    return [...lines].map(([i, [l, r]]) =>
+      `<div style="left:${l - box.left}px;top:${lineTop(i)}px;width:${r - l}px;height:${lineHeight}px"></div>`
+    ).join('');
   }
+
+  // Hovered grapheme: red ink (above) plus a red box, so emoji and spaces show it too
+  markEl.innerHTML = highlight ? lineRects(highlight[0], highlight[1]) : '';
+
   selectionEl.classList.toggle('inactive', !focused);
-  selectionEl.innerHTML = [...lines].map(([i, [l, r]]) =>
-    `<div style="left:${l - box.left}px;top:${lineTop(i)}px;width:${r - l}px;height:${lineHeight}px"></div>`
-  ).join('');
+  selectionEl.innerHTML = start !== end ? lineRects(start, end) : '';
 
   // Caret: the same height as the selection, so a selection grows out of it
   if (!focused || start !== end) {
