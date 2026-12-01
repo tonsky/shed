@@ -140,7 +140,7 @@ function glyph(cp, gc, abbr) {
 }
 
 function row(cp) {
-  const code = `<span class="code">U+${hex(cp)}</span>`;
+  const code = `<a class="code" href="https://unicodeplus.com/U+${hex(cp)}" target="_blank" rel="noopener">U+${hex(cp)}</a>`;
   if (!ucd) {
     return `<div class="row">${glyph(cp, 'Lo')}${code}</div>`;
   }

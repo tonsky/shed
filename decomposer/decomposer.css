@@ -216,6 +216,13 @@
   width: 84px;
   font: 400 13px/17px var(--mono);
 }
+/* Links to unicodeplus.com: a faint underline until hovered */
+a.code {
+  color: inherit;
+  text-decoration: underline 1px var(--join);
+  text-underline-offset: 3px;
+}
+a.code:hover { text-decoration-color: currentColor; }
 
 .info {
   flex: 1;
