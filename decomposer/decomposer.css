@@ -12,7 +12,7 @@
 .page.top {
   flex: none;
   width: 100%;
-  padding-bottom: 0;
+  padding-bottom: 20px;
 }
 .list-scroll {
   flex: 1 1 0;
@@ -20,8 +20,8 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* Rows scroll up to the notepad's cut edge */
-.page.code-points { padding-top: 32px; padding-bottom: 48px; }
+/* Rows scroll up to 20px below the notepad */
+.page.code-points { padding-top: 12px; padding-bottom: 48px; isolation: isolate; }
 
 /* Text field: a dot-grid notepad. The textarea is the top sheet, ::before and ::after are
    two sheets underneath peeking out on the right. The shadow falls on top, left and right;
@@ -133,7 +133,21 @@
 }
 @keyframes blink { 50% { opacity: 0; } }
 
+.grapheme { position: relative; }
 .grapheme + .grapheme { border-top: 1px solid var(--line); }
+/* Selected in the notepad: blue; hovered (here or in the notepad): red. A bit wider than the
+   rows, so glyph boxes don't touch the edge */
+.grapheme.selected::before,
+.grapheme.hovered::before {
+  content: "";
+  position: absolute;
+  inset: 0 -12px;
+  z-index: -1;
+  background: rgb(0 32 208 / 0.14);
+}
+.code-points.inactive .grapheme.selected::before { background: rgb(0 0 0 / 0.07); }
+.grapheme.hovered::before,
+.code-points.inactive .grapheme.hovered::before { background: rgb(208 0 0 / 0.12); }
 
 .row {
   position: relative;

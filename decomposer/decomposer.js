@@ -200,7 +200,7 @@ caretEl.className = 'caret';
 caretEl.hidden = true;
 field.append(caretEl);
 
-let highlight = null; // [start, end) of the grapheme hovered in the list
+let highlight = null; // [start, end) of the hovered grapheme, in the list or in the notepad
 
 // Client rect of a caret position in the mirror's text node
 function caretRect(node, offset) {
@@ -208,6 +208,20 @@ function caretRect(node, offset) {
   range.setStart(node, offset);
   const rects = range.getClientRects();
   return rects.length ? rects[rects.length - 1] : range.getBoundingClientRect();
+}
+
+// Notepad geometry: lines are line boxes, lineOf(rect) is the index of the line a rect is on
+// (rects of fallback fonts and emoji differ in height, their middles don't)
+function metrics() {
+  const box = field.getBoundingClientRect();
+  const style = getComputedStyle(mirror);
+  const lineHeight = parseFloat(style.lineHeight);
+  const padTop = parseFloat(style.paddingTop);
+  return {
+    box, lineHeight,
+    lineOf: r => Math.floor((r.top + r.height / 2 - box.top - padTop) / lineHeight),
+    lineTop: i => padTop + i * lineHeight,
+  };
 }
 
 function paint() {
@@ -227,39 +241,35 @@ function paint() {
     }
   }
 
-  const box = field.getBoundingClientRect();
-  const style = getComputedStyle(mirror);
-  const lineHeight = parseFloat(style.lineHeight);
-  const padTop = parseFloat(style.paddingTop);
-  const padLeft = parseFloat(style.paddingLeft);
-  // Index of the line a rect is on (rects of fallback fonts and emoji differ in height)
-  const lineOf = r => Math.floor((r.top + r.height / 2 - box.top - padTop) / lineHeight);
-  const lineTop = i => padTop + i * lineHeight;
-
+  const { box, lineHeight, lineOf, lineTop } = metrics();
+  const stubWidth = lineHeight / 6;
   const focused = document.activeElement === input;
   const start = Math.min(input.selectionStart, text.length);
   const end = Math.min(input.selectionEnd, text.length);
 
-  // One rectangle per line, from the leftmost to the rightmost glyph of [from, to). Line breaks
-  // with nothing else on their line (empty lines, the end of the first line) and zero-width
-  // characters get a stub, so every range is visible
+  // One rectangle per line, from the leftmost to the rightmost glyph of [from, to). A line
+  // break in the range adds a stub after the end of its line (so selecting a newline shows,
+  // also together with text); a range of only zero-width characters gets a stub too
   function lineRects(from, to) {
     const lines = new Map();
+    const add = (i, l, r) => {
+      const cur = lines.get(i);
+      lines.set(i, cur ? [Math.min(cur[0], l), Math.max(cur[1], r)] : [l, r]);
+    };
     const range = new Range();
     range.setStart(node, from);
     range.setEnd(node, to);
     for (const r of range.getClientRects()) {
-      if (!r.width) continue;
-      const i = lineOf(r), cur = lines.get(i);
-      lines.set(i, cur ? [Math.min(cur[0], r.left), Math.max(cur[1], r.right)] : [r.left, r.right]);
+      if (r.width) add(lineOf(r), r.left, r.right);
     }
-    const fromRect = caretRect(node, from);
-    const fromLine = lineOf(fromRect), toLine = lineOf(caretRect(node, to));
-    const stub = (i, x) => lines.set(i, [x, x + lineHeight / 6]);
-    for (let i = fromLine; i < toLine; i++) {
-      if (!lines.has(i)) stub(i, i > fromLine ? box.left + padLeft : fromRect.left);
+    for (let p = text.indexOf('\n', from); p !== -1 && p < to; p = text.indexOf('\n', p + 1)) {
+      const r = caretRect(node, p);
+      add(lineOf(r), r.left, r.left + stubWidth);
     }
-    if (!lines.size) stub(fromLine, fromRect.left);
+    if (!lines.size) {
+      const r = caretRect(node, from);
+      add(lineOf(r), r.left, r.left + stubWidth);
+    }
     return [...lines].map(([i, [l, r]]) =>
       `<div style="left:${l - box.left}px;top:${lineTop(i)}px;width:${r - l}px;height:${lineHeight}px"></div>`
     ).join('');
@@ -270,6 +280,14 @@ function paint() {
 
   selectionEl.classList.toggle('inactive', !focused);
   selectionEl.innerHTML = start !== end ? lineRects(start, end) : '';
+
+  // The same in the list: selected graphemes blue, the hovered one red
+  list.classList.toggle('inactive', !focused);
+  for (const g of list.querySelectorAll('.grapheme')) {
+    const gs = +g.dataset.start, ge = +g.dataset.end;
+    g.classList.toggle('selected', gs < end && ge > start);
+    g.classList.toggle('hovered', highlight !== null && gs === highlight[0]);
+  }
 
   // Caret: the same height as the selection, so a selection grows out of it
   if (!focused || start !== end) {
@@ -287,13 +305,46 @@ function paint() {
   caretEl.style.animation = '';
 }
 
-document.addEventListener('pointerover', e => {
-  const g = e.target.closest?.('.grapheme');
-  const next = g ? [+g.dataset.start, +g.dataset.end] : null;
+// Where each grapheme is drawn, for hit testing the pointer in the notepad. Cached until the
+// text or the layout changes
+let hitTargets = null;
+function graphemeAt(x, y) {
+  const { box, lineHeight, lineOf, lineTop } = metrics();
+  if (!hitTargets) {
+    hitTargets = [];
+    const node = mirror.firstChild, range = new Range();
+    for (const { segment, index } of segmenter.segment(input.value)) {
+      range.setStart(node, index);
+      range.setEnd(node, index + segment.length);
+      for (const r of range.getClientRects()) {
+        if (r.width) hitTargets.push({ start: index, end: index + segment.length, line: lineOf(r), left: r.left - box.left, right: r.right - box.left });
+      }
+    }
+  }
+  const line = Math.floor((y - box.top - lineTop(0)) / lineHeight);
+  const t = hitTargets.find(t => t.line === line && x - box.left >= t.left && x - box.left < t.right);
+  return t ? [t.start, t.end] : null;
+}
+
+// Hover works both ways: a grapheme in the list lights up in the notepad, and a grapheme under
+// the pointer in the notepad lights up in the list (scrolled into view)
+function onPointer(e) {
+  let next = null, inNotepad = false;
+  if (e.target === input) {
+    inNotepad = true;
+    // Not while selecting with the mouse
+    if (!e.buttons) next = graphemeAt(e.clientX, e.clientY);
+  } else {
+    const g = e.target.closest?.('.grapheme');
+    if (g) next = [+g.dataset.start, +g.dataset.end];
+  }
   if (String(next) === String(highlight)) return;
   highlight = next;
   paint();
-});
+  if (inNotepad && next) list.querySelector(`.grapheme[data-start="${next[0]}"]`)?.scrollIntoView({ block: 'nearest' });
+}
+document.addEventListener('pointerover', onPointer);
+document.addEventListener('pointermove', onPointer);
 document.addEventListener('pointerout', e => {
   if (!e.relatedTarget && highlight) { highlight = null; paint(); }
 });
@@ -302,9 +353,10 @@ document.addEventListener('selectionchange', paint);
 input.addEventListener('selectionchange', paint);
 input.addEventListener('focus', paint);
 input.addEventListener('blur', paint);
-// Layout changes move the caret: web fonts arriving, the window resizing
-document.fonts.addEventListener('loadingdone', paint);
-new ResizeObserver(paint).observe(field);
+// Layout changes move everything: web fonts arriving, the window resizing
+function relayout() { hitTargets = null; paint(); }
+document.fonts.addEventListener('loadingdone', relayout);
+new ResizeObserver(relayout).observe(field);
 
 // ---- Input, URL ----
 
@@ -336,11 +388,11 @@ input.addEventListener('input', () => {
   resize();
   highlight = null;
   render();
-  paint();
+  relayout();
   clearTimeout(hashTimer);
   hashTimer = setTimeout(writeHash, 300);
 });
-window.addEventListener('hashchange', () => { readHash(); resize(); highlight = null; render(); paint(); });
+window.addEventListener('hashchange', () => { readHash(); resize(); highlight = null; render(); relayout(); });
 
 readHash();
 resize();
@@ -350,5 +402,5 @@ paint();
 
 fetch('/decomposer/ucd.txt')
   .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
-  .then(text => { ucd = parseUcd(text); render(); })
+  .then(text => { ucd = parseUcd(text); render(); paint(); })
   .catch(e => console.error('Failed to load Unicode data', e));
