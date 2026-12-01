@@ -12,7 +12,7 @@
 .page.top {
   flex: none;
   width: 100%;
-  padding-bottom: 20px;
+  padding-bottom: 0;
 }
 .list-scroll {
   flex: 1 1 0;
@@ -20,8 +20,19 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* Rows scroll up to 20px below the notepad */
-.page.code-points { padding-top: 12px; padding-bottom: 48px; isolation: isolate; }
+/* Rows scroll up to the notepad's cut edge, fading out over the last 20px */
+.list-scroll::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: block;
+  height: 20px;
+  margin-bottom: -20px;
+  background: linear-gradient(var(--bg), rgb(255 255 255 / 0));
+  pointer-events: none;
+}
+.page.code-points { padding-top: 32px; padding-bottom: 48px; isolation: isolate; }
 
 /* Text field: a dot-grid notepad. The textarea is the top sheet, ::before and ::after are
    two sheets underneath peeking out on the right. The shadow falls on top, left and right;
