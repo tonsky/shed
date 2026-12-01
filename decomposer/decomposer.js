@@ -249,40 +249,6 @@ input.addEventListener('blur', paint);
 document.fonts.addEventListener('loadingdone', paint);
 new ResizeObserver(paint).observe(field);
 
-// ---- Font picker (temporary, for comparing fonts) ----
-
-const PLAYPEN = '"Playpen Sans", "Playpen Sans Arabic", "Playpen Sans Hebrew", "Playpen Sans Deva", "Playpen Sans Thai"';
-// google: loaded from Google Fonts on demand; the rest are self-hosted
-const FONTS = [
-  { name: 'Shantell Sans', stack: `"Shantell Sans", ${PLAYPEN}` },
-  { name: 'Playpen Sans', stack: PLAYPEN },
-  { name: 'Caveat', google: true },
-  { name: 'Andika', google: true },
-  { name: 'Gentium Book Plus', google: true },
-  { name: 'EB Garamond', google: true },
-  { name: 'Commissioner', google: true },
-  { name: 'Inter', stack: '"Inter"' },
-];
-const picker = document.querySelector('.font-picker select');
-picker.innerHTML = FONTS.map(f => `<option>${escape(f.name)}</option>`).join('');
-
-function setFont(name) {
-  const font = FONTS.find(f => f.name === name) ?? FONTS[0];
-  if (font.google && !document.querySelector(`link[data-font="${font.name}"]`)) {
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=' + font.name.replaceAll(' ', '+') + '&display=swap';
-    link.dataset.font = font.name;
-    document.head.append(link);
-  }
-  if (font === FONTS[0]) field.style.removeProperty('--hand');
-  else field.style.setProperty('--hand', `${font.stack ?? `"${font.name}"`}, var(--glyph)`);
-  picker.value = font.name;
-  try { localStorage.setItem('decomposer-font', font.name); } catch {}
-}
-picker.addEventListener('change', () => setFont(picker.value));
-try { setFont(localStorage.getItem('decomposer-font')); } catch { setFont(null); }
-
 // ---- Input, URL ----
 
 function resize() {
