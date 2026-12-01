@@ -121,14 +121,16 @@ function describe(cp, gc) {
 // ---- Rendering ----
 
 const input = document.querySelector('.input');
-const stats = document.querySelector('.stats');
+const bytesLine = document.querySelector('.bytes');
 const list = document.querySelector('.code-points');
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const encoder = new TextEncoder();
 
 const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-function utf8Length(cp) {
-  return cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4;
+// Unpaired surrogates encode as EF BF BD (U+FFFD), same as TextEncoder does for the whole string
+function utf8Bytes(ch) {
+  return [...encoder.encode(ch)].map(b => b.toString(16).toUpperCase().padStart(2, '0'));
 }
 
 function glyph(cp, gc, abbr) {
@@ -139,21 +141,21 @@ function glyph(cp, gc, abbr) {
     return `<span class="glyph blank" aria-hidden="true">${text}</span>`;
   }
   const ch = String.fromCodePoint(cp);
-  return `<span class="glyph" aria-hidden="true">${escape(isMark ? '◌' + ch : ch)}</span>`;
+  return `<span class="glyph" aria-hidden="true">${escape(isMark ? '\u25CC' + ch : ch)}</span>`;
 }
 
-function row(cp) {
-  const code = 'U+' + hex(cp);
+function row(cp, i) {
+  const code = `<span class="code"><span class="code-text">U+${hex(cp)}</span></span>`;
   if (!ucd) {
-    return `<div class="row">${glyph(cp, 'Lo')}<span class="code">${code}</span></div>`;
+    return `<div class="row" data-i="${i}">${glyph(cp, 'Lo')}${code}</div>`;
   }
   const gc = lookupRange(ucd.gc, cp);
   const script = lookupRange(ucd.sc, cp);
   const category = CATEGORIES[gc] ?? gc;
   const { name, label, abbr } = describe(cp, gc);
-  return `<div class="row">
+  return `<div class="row" data-i="${i}">
     ${glyph(cp, gc, abbr)}
-    <span class="code">${code}</span>
+    ${code}
     <span class="info">
       <span class="name${label ? ' label' : ''}" title="${escape(name)}">${escape(name)}</span>
       <span class="meta">
@@ -166,34 +168,47 @@ function row(cp) {
 
 function render() {
   const text = input.value;
-  let codePoints = 0, graphemes = 0, utf8 = 0;
-  const html = [];
+  let codePoints = 0, utf8 = 0;
+  const rowsHtml = [], bytesHtml = [];
 
   for (const { segment } of segmenter.segment(text)) {
-    graphemes++;
-    const rows = [];
+    const rows = [], chips = [];
     for (const ch of segment) {
       const cp = ch.codePointAt(0);
+      const bytes = utf8Bytes(ch);
       codePoints++;
-      utf8 += utf8Length(cp);
-      if (codePoints <= MAX_ROWS) rows.push(row(cp));
+      utf8 += bytes.length;
+      if (codePoints > MAX_ROWS) continue;
+      rows.push(row(cp, codePoints - 1));
+      chips.push(`<span class="chip" data-i="${codePoints - 1}" title="U+${hex(cp)}">${bytes.join(' ')}</span>`);
     }
-    if (rows.length) html.push(`<div class="grapheme">${rows.join('')}</div>`);
+    if (rows.length) {
+      rowsHtml.push(`<div class="grapheme">${rows.join('')}</div>`);
+      bytesHtml.push(`<span class="bytes-grapheme">${chips.join('')}</span>`);
+    }
   }
   if (codePoints > MAX_ROWS) {
-    html.push(`<div class="more">${plural(codePoints - MAX_ROWS, 'more code point', 'more code points')} not shown</div>`);
+    rowsHtml.push(`<div class="more">${plural(codePoints - MAX_ROWS, 'more code point', 'more code points')} not shown</div>`);
+    bytesHtml.push(`<span class="bytes-more">…</span>`);
   }
 
-  stats.textContent = codePoints === 0
-    ? '0 code points'
-    : [
-        plural(codePoints, 'code point', 'code points'),
-        plural(graphemes, 'grapheme', 'graphemes'),
-        plural(utf8, 'byte UTF-8', 'bytes UTF-8'),
-        plural(text.length, 'unit UTF-16', 'units UTF-16'),
-      ].join('  ·  ');
-  list.innerHTML = html.join('');
+  bytesLine.innerHTML = bytesHtml.join('');
+  bytesLine.setAttribute('aria-label', `UTF-8, ${plural(utf8, 'byte', 'bytes')}`);
+  list.innerHTML = rowsHtml.join('');
 }
+
+// Hovering a byte chip highlights its row and vice versa
+let highlighted = null;
+function highlight(i) {
+  if (i === highlighted) return;
+  document.querySelectorAll('.hl').forEach(el => el.classList.remove('hl'));
+  highlighted = i;
+  if (i !== null) document.querySelectorAll(`[data-i="${i}"]`).forEach(el => el.classList.add('hl'));
+}
+document.addEventListener('pointerover', e => {
+  const el = e.target.closest?.('.chip, .row');
+  highlight(el ? el.dataset.i : null);
+});
 
 // ---- Input, URL ----
 
@@ -223,6 +238,7 @@ function writeHash() {
 let hashTimer;
 input.addEventListener('input', () => {
   resize();
+  highlighted = null;
   render();
   clearTimeout(hashTimer);
   hashTimer = setTimeout(writeHash, 300);

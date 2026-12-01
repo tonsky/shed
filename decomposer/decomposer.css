@@ -18,11 +18,37 @@
 .input::placeholder { color: var(--faint); opacity: 1; }
 .input:focus-visible { border-color: var(--faint); }
 
-.stats {
+/* UTF-8 bytes of the whole text: one chip per code point, wider gaps between graphemes */
+.bytes {
   margin-top: 12px;
-  color: var(--muted);
+  min-height: 20px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   font: 400 12px/16px var(--mono);
-  white-space: pre-wrap;
+}
+.bytes-grapheme {
+  display: flex;
+  gap: 2px;
+}
+.chip {
+  padding: 2px 4px;
+  border-radius: 4px;
+  background: var(--tint);
+  color: var(--fg);
+  white-space: pre;
+  cursor: default;
+}
+.bytes-more { padding: 2px 0; color: var(--muted); }
+
+.chip.hl,
+.row.hl .code-text {
+  background: var(--fg);
+  color: var(--bg);
+}
+.row.hl .code-text {
+  border-radius: 4px;
+  box-shadow: 0 0 0 3px var(--fg);
 }
 
 .code-points { margin-top: 28px; }
