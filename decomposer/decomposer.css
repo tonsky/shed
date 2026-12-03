@@ -1,3 +1,22 @@
+/* Colors shared by the notepad and the code point list: ink, the hovered grapheme's red,
+   and the selection / hover bands */
+:root {
+  --ink: #0020d0;
+  --red-ink: #d00000;
+  --selected: rgb(0 32 208 / 0.14);
+  --selected-inactive: rgb(0 0 0 / 0.07);
+  --hovered: rgb(208 0 0 / 0.12);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #8fa3ff;
+    --red-ink: #ff6b6b;
+    --selected: rgb(120 145 255 / 0.22);
+    --selected-inactive: rgb(255 255 255 / 0.08);
+    --hovered: rgb(255 90 90 / 0.18);
+  }
+}
+
 /* The page doesn't scroll: the header and the notepad stay put, and the code point list
    fills the rest of the window and scrolls by itself. The scroller is full window width
    (wheel works anywhere below the notepad, scrollbar at the window edge); its content is
@@ -29,7 +48,7 @@
   display: block;
   height: 50px;
   margin-bottom: -50px;
-  background: linear-gradient(var(--bg), rgb(255 255 255 / 0));
+  background: linear-gradient(var(--bg), transparent);
   pointer-events: none;
 }
 /* The first glyph box starts below the fade: 46 + 4 (row padding) = 50 */
@@ -41,7 +60,14 @@
 .field {
   --dot: #a9a395;
   --dot-step: 16px;
-  --ink: #0020d0;
+  --paper: #fbfaf6, #f4f1ea;
+  --paper-shade: rgb(107 94 69 / 0.07);
+  --paper-shadow: 0 0 3px rgb(0 0 0 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.9);
+  --sheet-2: #e4dfd3;
+  --sheet-2-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
+  --sheet-3: #cbc3b1;
+  --sheet-3-shadow: 0 0 28px rgb(51 38 13 / 0.14), 0 1px 2px rgb(0 0 0 / 0.08);
+  --placeholder: #808080;
   /* Handwriting: Shantell Sans, then Playpen Sans for Greek, math and its script-specific
      families, then the regular glyph stack (Noto, system, emoji) for everything else */
   --hand: "Shantell Sans", "Playpen Sans", "Playpen Sans Arabic", "Playpen Sans Hebrew",
@@ -50,6 +76,20 @@
   margin-top: 40px;
   isolation: isolate;
   clip-path: inset(-40px -40px 0 -40px);
+}
+/* Dark: charcoal paper, sheets underneath get darker the deeper they are */
+@media (prefers-color-scheme: dark) {
+  .field {
+    --dot: #5e5a53;
+    --paper: #2e2c29, #292724;
+    --paper-shade: rgb(0 0 0 / 0.18);
+    --paper-shadow: 0 0 3px rgb(0 0 0 / 0.4), inset 0 1px 0 rgb(255 255 255 / 0.05);
+    --sheet-2: #252321;
+    --sheet-2-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.05);
+    --sheet-3: #1f1d1b;
+    --sheet-3-shadow: 0 0 28px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
+    --placeholder: #77736a;
+  }
 }
 .field::before,
 .field::after {
@@ -61,13 +101,13 @@
 }
 .field::before {
   inset: 6px -5px -6px 5px;
-  background: #cbc3b1;
-  box-shadow: 0 0 28px rgb(51 38 13 / 0.14), 0 1px 2px rgb(0 0 0 / 0.08);
+  background: var(--sheet-3);
+  box-shadow: var(--sheet-3-shadow);
 }
 .field::after {
   inset: 3px -2.5px -3px 2.5px;
-  background: #e4dfd3;
-  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.05);
+  background: var(--sheet-2);
+  box-shadow: var(--sheet-2-shadow);
 }
 
 /* Text sits on the dot grid: the line height is three dot steps, and the font size puts the
@@ -100,10 +140,10 @@
   /* Shade along the left edge, dots top-aligned (they stay put as lines are added) and
      centered horizontally, warm paper */
   background:
-    linear-gradient(to right, rgb(107 94 69 / 0.07), transparent 16px),
+    linear-gradient(to right, var(--paper-shade), transparent 16px),
     radial-gradient(circle, var(--dot) 0.5px, transparent 1px) center top / var(--dot-step) var(--dot-step),
-    linear-gradient(#fbfaf6, #f4f1ea);
-  box-shadow: 0 0 3px rgb(0 0 0 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.9);
+    linear-gradient(var(--paper));
+  box-shadow: var(--paper-shadow);
   color: transparent;
   caret-color: transparent;
   resize: none;
@@ -111,7 +151,7 @@
   outline: none;
   field-sizing: content;
 }
-.input::placeholder { color: #808080; opacity: 1; }
+.input::placeholder { color: var(--placeholder); opacity: 1; }
 .input::selection { color: transparent; background: transparent; }
 
 .mirror {
@@ -121,7 +161,7 @@
   color: var(--ink);
   pointer-events: none;
 }
-::highlight(grapheme) { color: #d00000; }
+::highlight(grapheme) { color: var(--red-ink); }
 .selection {
   position: absolute;
   inset: 0;
@@ -129,10 +169,10 @@
 }
 .selection > div {
   position: absolute;
-  background: rgb(0 32 208 / 0.14);
+  background: var(--selected);
 }
-.selection.inactive > div { background: rgb(0 0 0 / 0.07); }
-.selection.mark > div { background: rgb(208 0 0 / 0.12); }
+.selection.inactive > div { background: var(--selected-inactive); }
+.selection.mark > div { background: var(--hovered); }
 /* Positioned by JS: left edge = caret x, top and height = the line box */
 .caret {
   position: absolute;
@@ -159,14 +199,14 @@
   position: absolute;
   inset: -8px -12px;
   z-index: -1;
-  background: rgb(0 32 208 / 0.14);
+  background: var(--selected);
 }
-.code-points.inactive .grapheme.selected::before { background: rgb(0 0 0 / 0.07); }
+.code-points.inactive .grapheme.selected::before { background: var(--selected-inactive); }
 .grapheme.hovered::before,
-.code-points.inactive .grapheme.hovered::before { background: rgb(208 0 0 / 0.12); }
+.code-points.inactive .grapheme.hovered::before { background: var(--hovered); }
 /* Hovered text turns the same red as the hovered grapheme in the notepad, muted text included */
 .grapheme.hovered,
-.grapheme.hovered :is(.name.label, .meta, .glyph-abbr) { color: #d00000; }
+.grapheme.hovered :is(.name.label, .meta, .glyph-abbr) { color: var(--red-ink); }
 
 .row {
   position: relative;
